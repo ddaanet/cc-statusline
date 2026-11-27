@@ -20,9 +20,10 @@ Display format:
   `Auth state inconsistent` when the account library reports a mismatch.
 - Optional last line: per-call sparkline (default), per-turn stats, or `off`
   (§4.3–4.8), from `~/.claude/statusline-line2`.
-- Agent panel (`subagent-statusline.sh`): one row per subagent, e.g.
-  `▶ 4m12  general-purpose  ❷ Opus ● high  ⛁ 117k ██▃` — status, agent
-  type, model/effort, context gauge. The bar drops first under width pressure,
+- Agent panel (the mod's `AgentRow` body, `hooks/agent-row.ts`): one row
+  per subagent, e.g. `▶ 4m12  general-purpose  ❷ Opus ● high  ⛁ 117k ██▃` —
+  status (`▶` running, `⏸` waiting, `◌` idle, `…` pending, `✔ ✘ ■` ended),
+  agent type, model/effort, context gauge. The bar drops first under width pressure,
   then labels. No cost; intensity never changed (§4.19).
 
 Indicators:

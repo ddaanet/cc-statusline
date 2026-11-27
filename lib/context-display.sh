@@ -44,20 +44,6 @@ _token_bar_color() {
     printf -v "$1" '%s' "$_c"
 }
 
-# Visible width of display_token_bar's output for the same arguments, into the
-# variable named $1: one column per 50k range (capped at 32), 0 for an
-# empty/invalid/zero total, and the flat 8 of the elided form from 9 blocks up.
-# Lets a caller fit the bar arithmetically instead of measuring it.
-token_bar_width() {
-    local _tbw_n=0
-    if [[ "$2" =~ ^[0123456789]{1,18}$ ]]; then
-        _tbw_n=$(( (10#$2 + 49999) / 50000 ))
-        (( _tbw_n > 32 )) && _tbw_n=32
-        [[ "${3-}" == elide ]] && (( _tbw_n > 8 )) && _tbw_n=8
-    fi
-    printf -v "$1" '%d' "$_tbw_n"
-}
-
 # Display vertical-growth token bar
 # One char per 50k range, height shows fill within range (▁▂▃▄▅▆▇█)
 # Colors: blue green yellow red, then brmagenta/magenta alternating

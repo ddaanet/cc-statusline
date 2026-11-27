@@ -61,7 +61,7 @@ test('the bar is one column per 50k, elided from 9 blocks', async () => {
   expect(tokenBar(0)).toBe('')
 })
 
-// The same row and widths the shell suite pinned for sa_row.
+// The fitting ladder, one rung per width.
 describe('width fitting', () => {
   test('wide: every element', async () => expect(strip(opus(200))).toBe(PRE + ' ██▃'))
   test('50 cols: the bar just fits', async () => expect(strip(opus(50))).toBe(PRE + ' ██▃'))

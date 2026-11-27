@@ -15,14 +15,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `just test-mod` — the mod's `hooks/*.test.ts` under `claude plugin test .`.
 - `just precommit` — check-refs + lint + test + test-bash32 + test-mod.
 - `just install` / `just uninstall` — symlink `~/.claude/statusline-command.sh`
-  and `~/.claude/subagent-statusline.sh` to this checkout.
+  to this checkout.
 - Manual render: pipe a payload into the script, isolated from the real home
   and cache, the same way the suite's `_sp_run` does:
   `printf '%s' '{"model":{"display_name":"Opus 4.8"}}' | HOME=$TMPDIR/h COLUMNS=200 CC_STATUSLINE_STATE_DIR=$TMPDIR/st bash statusline-command.sh`
   The last payload Claude Code sent is dumped to `statusbar.json` in the state
-  dir (for debugging only, never a data source). The subagent renderer takes
-  the same isolation (`CC_STATUSLINE_STATE_DIR=$TMPDIR/st bash
-  subagent-statusline.sh < payload.json`) and dumps `subagent-payload.json`.
+  dir (for debugging only, never a data source).
 
 ## Architecture
 
@@ -35,13 +33,11 @@ as-is, main-thread only — no cost is estimated), the account line in API mode,
 last line (`sparkline` per API call, `stats` per user turn, or `off`, selected
 by `~/.claude/statusline-line2`).
 
-`subagent-statusline.sh` is a second entry point, for `subagentStatusLine`: it
-resolves its directory and sources `lib/` the same way, parses the panel payload
-(`columns`, `tasks[]`) in one `jq` fork, and writes one `{"id","content"}` JSON
-line per agent row, built by `lib/subagent-display.sh` (status, agent type,
-model/effort, context gauge). Any failure prints nothing, which keeps
-Claude Code's default rows. It runs every tick for every agent: assemble with
-the `_v` helpers (assign, don't `$( )`) and fit widths arithmetically.
+The agent panel's rows are the mod's, not bash: a `ui.render` hook on
+`AgentRow` in `hooks/register.ts` sets the row's `body` from `agentRow` in
+`hooks/agent-row.ts` (status, agent type, model/effort, context gauge), a pure
+function the `hooks/*.test.ts` drive directly. Any failure leaves Claude
+Code's default row.
 
 - **One payload fork.** Every payload field is extracted in a single `jq` call,
   joined by U+001F and split with `read`. Add new fields to that one call, not
@@ -65,7 +61,8 @@ the `_v` helpers (assign, don't `$( )`) and fit widths arithmetically.
 - **The mod.** The repo is also a Claude Code plugin (`.claude-plugin/`,
   `hooks/`, shipped paths in `dist.include`): a TypeScript hooks module that
   copies the Fable weekly window from model-response headers into
-  `fable-<session_id>` in the state dir, which line 1 reads (design §4.20).
+  `fable-<session_id>` in the state dir, which line 1 reads (design §4.20),
+  and draws the agent panel's rows (§4.19).
   It loads from the dogfood copy (`just dogfood`); `claude plugin validate .`
   checks it.
 - **External account lib.** `account-validation.sh` (`get_mode`,
@@ -84,8 +81,8 @@ the `_v` helpers (assign, don't `$( )`) and fit widths arithmetically.
   only `lib/sparkline.sh` uses `RESET` on purpose. `BOLD` is
   `\033[22m\033[1m` because the CLI does not let bare `\033[1m` override dim.
   16 base ANSI colours only (sole exception: bright magenta, the context
-  colour from 200k and half the bar's alternation). The subagent row never changes
-  intensity: its entry point binds `RESET_DIM` to `RESET_FG`.
+  colour from 200k and half the bar's alternation). The mod's agent row never changes
+  intensity: foreground colours and `\033[39m` only.
 - **Defensive arithmetic:** validate every number (`^[0-9]+$`, not empty, not
   `unset`) before `$(( ))`; empty transcript values are normal.
 - **bash 3.2 compatible** (macOS `/bin/bash`): no `${var,,}`, associative

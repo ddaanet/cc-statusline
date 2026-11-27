@@ -1,3 +1,3 @@
 ## Current task
 
-The agent panel's subagent rows are drawn by the cc-statusline mod: hooks/agent-row.ts (a pure port of lib/subagent-display.sh, checked equal to bash sa_row on about 30k cases) and a ui.render AgentRow hook in hooks/register.ts that sets props.body, re-asked every 5 s by a $.clock.after timer while a row runs. The row reads e.props.status (AgentStatus); waiting ⏸ cyan with elapsed time, idle ◌ and pending … uncoloured, the 5 s tick armed while running or waiting (isLive). Record the glyphs in statusline-design.md §4.19 when it is rewritten for the mod.
+The agent panel's rows are drawn by the cc-statusline mod (hooks/agent-row.ts, a ui.render AgentRow hook in hooks/register.ts; statusline-design.md §4.19). The bash renderer (subagent-statusline.sh, lib/subagent-display.sh) is removed; 0.1.1 is released with the effort fix, the removal is not released yet.

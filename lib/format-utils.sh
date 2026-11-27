@@ -36,20 +36,6 @@ vislen() {
         | wc -c | tr -d ' '
 }
 
-# vislen without a fork, into the variable named $1: the same count (SGR
-# stripped, UTF-8 continuation bytes dropped) for callers that measure on every
-# row. Only SGR (`ESC [ … m`) is stripped, which is all the renderers emit.
-vislen_v() {
-    local LC_ALL=C s=$2 pre
-    while [[ "$s" == *$'\033['* ]]; do
-        pre=${s%%$'\033['*}
-        s=${s#*$'\033['}
-        s=$pre${s#*m}
-    done
-    s=${s//[$_VT_CONT]/}
-    printf -v "$1" '%d' "${#s}"
-}
-
 # The UTF-8 continuation bytes 0x80-0xBF, spelled out for vis_truncate. They are
 # matched as a bracket set of single bytes, not by value: bash 3.2's printf %d
 # on "'<byte>" returns a negative number for a byte above 0x7F, which classed every

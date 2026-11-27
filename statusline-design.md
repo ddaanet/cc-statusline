@@ -4,8 +4,8 @@
 whenever behaviour changes; do not flatten decisions into summaries — the
 rationale is the point.
 
-**Scope**: `statusline-command.sh`, `subagent-statusline.sh` and `lib/*.sh` in
-this repository — everything Claude Code renders below the prompt, including the
+**Scope**: `statusline-command.sh`, `lib/*.sh` and the mod's `hooks/` in
+this repository — everything Claude Code renders below the prompt, and the
 agent panel's subagent rows. Account switching itself is in the cc-switch repository's
 `account-switcher-design.md`; the statusline only
 *reads* the mode it publishes.
@@ -64,10 +64,10 @@ truncates from the left (oldest first).
 **FR12 — Idle behaviour.** When the session is idle the sparkline is suppressed
 by default; opt out with the flag file `~/.claude/sparkline-always-on`.
 
-**FR13 — Subagent rows.** `subagent-statusline.sh` renders each row of the agent
-panel (`subagentStatusLine`): status glyph and running time, agent type (and
-name), model and effort, and the agent's context value and growth bar, fitted
-to the payload's `columns` (§4.19).
+**FR13 — Subagent rows.** The mod draws each row of the agent panel (an
+`AgentRow` body): status glyph and running time, agent type (and name), model
+and effort, and the agent's context value and growth bar, fitted to the row's
+`columns` (§4.19).
 
 ---
 
@@ -79,8 +79,8 @@ to the payload's `columns` (§4.19).
 thinking was disabled, and that propagated to the script exit. The function was
 deleted in `63e54a8` — thinking state now comes from the payload, §4.17 — but
 the failure mode it illustrates applies to any helper whose last command is a
-test.) `subagent-statusline.sh` is held to the same rule, and on any failure it
-prints nothing, which keeps Claude Code's default row for every agent.
+test.) The mod's row hook is held to the same rule: on any failure it leaves
+Claude Code's default row.
 
 **NFR2 — Cheap on every render.** The script runs on every redraw. Prefer
 payload fields over file parsing; cache derived work (the transcript-derived
@@ -129,18 +129,17 @@ it by shape, not by colour.
 | `lib/line1-layout.sh` | Pure layout engine: `layout_line1` / `emit_line1` |
 | `lib/model-display.sh` | Pure identity group: `render_model_sec` / `set_model_sec` |
 | `lib/account-display.sh` | Account badge, plan/API section, timer |
-| `lib/context-display.sh` | Context value, colour gradient, growth bar and its width (`token_bar_width`) |
+| `lib/context-display.sh` | Context value, colour gradient, growth bar |
 | `lib/sparkline.sh` | Per-API-call sparkline (line 2, `sparkline` mode) |
 | `lib/turn-stats.sh` | Per-user-turn stats (line 2, `stats` mode) |
-| `subagent-statusline.sh` | Second entry point, for `subagentStatusLine`: one JSON line per agent-panel row, always `exit 0`, nothing printed on failure (§4.19) |
-| `lib/subagent-display.sh` | Subagent row: model-id mapping, status, label, row fitting (`sa_row`) (§4.19) |
 | `lib/transcript-cache.sh` | `_tx_cached`: size+mtime memoisation of transcript `jq` output (§4.18) |
-| `lib/format-utils.sh` | `vislen` / fork-free `vislen_v`, `vis_truncate`, `kilos`, `humanize_tokens`, `format_turn_dur`, `format_age`, `window_elapsed_pct`, `plan_pace_color`; state dir `cc_state_dir_init` / `_cc_private_dir` / `_cc_write_file` (§4.18) |
+| `lib/format-utils.sh` | `vislen`, `vis_truncate`, `kilos`, `humanize_tokens`, `format_turn_dur`, `format_age`, `window_elapsed_pct`, `plan_pace_color`; state dir `cc_state_dir_init` / `_cc_private_dir` / `_cc_write_file` (§4.18) |
 | `lib/colors.sh` | SGR constants: `RESET`, `RESET_FG`, `RESET_DIM`, `BOLD` |
-| `hooks/register.ts`, `hooks/fable.ts` | The cc-statusline mod (plugin `.claude-plugin/plugin.json`): copies the Fable weekly window from model-response headers into the state dir, one file per session (§4.20) |
+| `hooks/register.ts`, `hooks/fable.ts` | The cc-statusline mod (plugin `.claude-plugin/plugin.json`): copies the Fable weekly window from model-response headers into the state dir, one file per session (§4.20), and draws the agent panel's rows (§4.19) |
+| `hooks/agent-row.ts` | Pure agent-panel row: model-id mapping, status, label, effort, context gauge, width fitting (`agentRow`) (§4.19) |
 | *external* `account-validation.sh` | `get_mode` / `get_api_provider` / `validate_state`, shared with the `claude-account` switcher and kept in that repo. Located via `$CC_STATUSLINE_ACCOUNT_LIB`, else the first line of `~/.claude/statusline-account-lib`, else `$HOME/code/cc-switch/lib/account-validation.sh`. Absent → no-op fallbacks (mode `plan`, provider `anthropic`, state consistent) and the account badge is skipped |
 
-Both entry points resolve their own directory through their `~/.claude/` symlink (a `while [ -L ]` walk, no `readlink -f`, for bash 3.2) and sources `lib/` relative to it.
+The entry point resolves its own directory through its `~/.claude/` symlink (a `while [ -L ]` walk, no `readlink -f`, for bash 3.2) and sources `lib/` relative to it.
 
 ### 3.2 Data sources
 
@@ -148,7 +147,7 @@ Both entry points resolve their own directory through their `~/.claude/` symlink
 |--------|----------|
 | Statusline JSON payload (also dumped to `statusbar.json` in the private state dir for debugging, §4.18) | model, dir, cost, `context_window.current_usage`, `rate_limits`, `effort.level`, `output_style.name`, `fast_mode`, `thinking.enabled` |
 | Session transcript `.jsonl` | sparkline / stats streams, context fallback, cache-expiry timestamp — all via the state dir's `tx-cache/` (§4.18) |
-| Subagent status-line payload (also dumped to `subagent-payload.json` in the state dir for debugging) | `columns`, and per task `id`, `name`, `agentType`, `status`, `startTime`, `model`, `effort`, `tokenCount` (§4.19) |
+| The mod's `AgentRow` props | `columns`, `status`, `name`, `type`, `startTime`, `model`, `effort`, `lastRequest.effort`, `tokenCount` (§4.19) |
 | `fable-<session_id>` in the state dir, written by the mod | Fable weekly window: `<percent> <reset_epoch>` (§4.20) |
 | `stats-cache.json` | API-mode daily/weekly token counts |
 | `~/.claude/account-mode` | account badge |
@@ -898,20 +897,16 @@ Rendered output was byte-identical against the pre-change script for plan and
 API mode, `sparkline` and `stats`, at 120 and 60 columns, apart from the
 `now`-dependent running-turn duration.
 
-### 4.19 Subagent rows: `subagent-statusline.sh` (2026-11-06)
+### 4.19 Subagent rows: the mod's `AgentRow` body (2026-11-06, moved to the mod 2026-11-24)
 
-Claude Code's agent panel shows one row per visible subagent. With
-`subagentStatusLine` set, it runs the command once per refresh tick with every
-visible row in one JSON object — base hook fields, `columns` (the usable row
-width) and `tasks[]` — and takes one `{"id", "content"}` JSON line per row to
-replace; a row whose id is not echoed keeps the default rendering. The script
-reads every field in one `jq` fork with the §4.18 U+001F discipline (control
-characters in free-text fields become spaces, so no field can carry the
-delimiter or a newline) and builds all output lines in one more `jq` fork from
-`--args` pairs, so the escaping of ANSI content is jq's. Anything unparseable
-prints nothing and exits 0: the default rows are a better failure than a broken
-one. The last payload is dumped to `subagent-payload.json` in the state dir
-through `_cc_write_file`, for debugging only.
+Claude Code's agent panel shows one row per visible subagent. The mod
+(`hooks/register.ts`, §4.20) hooks `ui.render` on the `AgentRow` component
+and sets the row's `body`: the engine keeps the pointer, the tree connector and
+the selection, and draws `body` as the whole of the row after them, cut at the
+row's edge. The row is built by `agentRow` in `hooks/agent-row.ts`, a pure
+function of the agent's props, the row's `columns` and the clock, so the tests
+drive it directly. Any exception leaves the engine's own row: a default row is a
+better failure than a broken one.
 
 A row reads, left to right:
 
@@ -919,55 +914,58 @@ A row reads, left to right:
 ▶ 4m12  general-purpose  ❷ Opus ● high  ⛁ 117k ██▃
 ```
 
-- **Status.** `▶` running (CYAN, with the time since `startTime` in
-  `format_turn_dur`'s compact form, CYAN being the timing colour), `✔`
-  completed (GREEN), `✘` failed (RED), `■` killed (YELLOW), `?` for any other
-  status. The payload carries no end time, so a finished agent shows no
-  duration.
-- **Agent.** `agentType`, or `name (agentType)` when the agent has a name.
-- **Model and effort.** `render_model_sec` (§4.17), unchanged. The payload gives
-  a model *id*, so `sa_model_name` maps it to the display name that module
-  keys on: `claude-opus-5-5` → `Opus 5.5`, a trailing date and a `[1m]`-style
-  suffix dropped, the old version-first form (`claude-3-5-sonnet-…`) handled;
-  any other shape passes through and renders as an unranked model. A missing
-  model or an effort outside the five levels (the payload may send a numeric
-  token budget) omits that element.
-- **Context.** `tokenCount` with line 1's value colour (`get_token_color`),
-  number format (`kilos`) and growth bar (`display_token_bar`), so a subagent's
-  context reads exactly like the session's.
+- **Status**, from the agent's loop (`status`, AgentStatus). `▶` running and
+  `⏸` waiting (on its own background work, a child agent or a plan approval),
+  both CYAN, the timing colour, with the time since `startTime` in
+  `format_turn_dur`'s compact form; `◌` idle (a teammate between turns) and
+  `…` pending, uncoloured; `✔` completed (GREEN), `✘` failed (RED), `■`
+  killed (YELLOW); `?` for any other value. Props carry no end time, so a
+  finished agent shows no duration. The loop status, not the task's
+  `taskStatus`, is read because the task reads `running` while the agent only
+  waits on a child.
+- **Agent.** `type`, or `name (type)` when the agent has a name (one the
+  Agent call gave, or the engine's own for a background agent).
+- **Model and effort.** The model *id* is mapped to the display name line 1's
+  identity group keys on (`modelName`: `claude-opus-5-5` → `Opus 5.5`, a
+  trailing date and a `[1m]`-style suffix dropped, the old version-first form
+  `claude-3-5-sonnet-…` handled; any other shape passes through as an unranked
+  model), then drawn in §4.17's rank and effort glyphs. The effort is the one
+  the last request carried (`lastRequest.effort`), else the agent's own
+  setting: `effort` is absent for an agent that takes the session's, which is
+  most of them. A missing model, or an effort outside the five levels (a
+  numeric budget), omits that element.
+- **Context.** `tokenCount` with line 1's value colour, `kilos` format and
+  growth bar (§4.12), so a subagent's context reads like the session's.
 
-**Width.** The row must fit `columns` (80 when the payload has none or a
-non-number; `columns` is already the usable width, so no chrome is reserved).
-Under pressure the bar is elided (§4.12, from 9 blocks) and then dropped, then
-model and effort shrink to their glyphs, then the agent label is cut with `…`
-and then dropped; `vis_truncate` is the last resort. The bar goes first because
-the number beside it already gives the value; the agent label goes last because
-it is what tells two rows apart.
+**Width.** The row fits `columns` (80 when absent). Under pressure the bar is
+elided (§4.12, from 9 blocks) and then dropped, then model and effort shrink to
+their glyphs, then the agent label is cut with `…` and then dropped; a plain
+cut is the last resort. The bar goes first because the number beside it gives
+the value; the label goes last because it is what tells two rows apart.
+`columns` is a top-level row's width: a nested row's connector takes two more
+columns a level, which the row does not subtract, so a nested row near the
+edge is cut by the engine rather than refitted.
 
-**Cost per tick.** The script runs on every tick for every visible agent, so the
-row is assembled in variables (`_v` helpers that assign rather than print), the
-prefix is measured once with the fork-free `vislen_v`, and the bar is fitted by
-arithmetic: `token_bar_width` gives `display_token_bar`'s width without
-rendering it, held equal to it by a test. Measured with an exec shim and xtrace
-(2026-11-06, five tasks, three with live transcripts, while rows still read the
-agent transcript for a sparkline): about 61 forks warm, 82 cold — a single
-main-statusline render is about 76. Rows read no transcript now, so that is an
-upper bound. `kilos` no longer
-forks `bc` for an integer and `_stat_sig` makes one `stat` call, not two, which
-the main statusline shares.
+**The time moves on a timer.** A row is asked again only when its props change,
+which a quiet agent's stop doing. While any row is running or waiting the hook
+keeps one `$.clock.after` timer armed and, every 5 s, invalidates
+`ui.render` so the rows are asked again.
 
-**Intensity is never touched.** The main statusline is rendered dim and §4.11
-re-asserts dim after each segment. Whether the agent panel renders rows dim is
-not documented and not observable from the script, so a row changes neither
-bold nor dim: the entry point binds `RESET_DIM` to `RESET_FG` before rendering,
-which turns the shared modules' closes into foreground-only resets, and its own
-segments close with `RESET_FG` / `RESET_BG`.
+**Intensity is never touched.** Whether the engine draws a row dim or bold is
+its own choice (selection), so the row emits foreground colours and the
+foreground reset only, never SGR 0, 1, 2 or 22, and model-written names have
+control and bidirectional-override characters replaced by spaces so they cannot
+carry an escape, a line break or a reordering.
 
-**What the row leaves out.** No cost: Claude Code reports none per agent, and
-estimating one from a price table was rejected (§5). The default row's
-`description` / `label` text (what the agent is doing) is not shown either. No
-per-call history: the row once ended with a sparkline of the agent's last 16
-calls (§5).
+**What the row leaves out.** No cost: the props carry the agent's `/cost`
+figure (`cost`), which the row does not show. The default row's `description` / `label`
+text (what the agent is doing) is not shown either. No per-call history: the
+row once ended with a sparkline of the agent's last 16 calls (§5).
+
+**History.** Until 2026-11-24 the rows came from `subagentStatusLine`, a bash
+entry point run on every tick for every agent with a `tasks[]` payload; the mod
+port was checked equal to it on about 30k cases before the bash renderer was
+removed.
 
 ### 4.20 Fable weekly limit through a mod (2026-11-24)
 
@@ -1019,8 +1017,7 @@ state dir. The table went stale as models shipped: current ids such as
 `claude-fable-5-1` into the $3/$15 default, so the displayed figure was neither
 Claude Code's nor right. Any static table has the same failure on the next
 model release, and no payload field carries prices. The `$` shows only figures
-Claude Code reports, so it is main-thread only until Claude Code reports more;
-the subagent rows (§4.19) show no cost for the same reason.
+Claude Code reports, so it is main-thread only until Claude Code reports more.
 
 **Per-call sparkline on subagent rows** (2026-11-06, removed 2026-11-12). Each
 row ended with one cell per API call, the agent's last 16, coloured by 50k band
@@ -1109,7 +1106,7 @@ SGR stripped, UTF-8 continuation bytes dropped — so every glyph advances exact
 one column as far as the layout ladder is concerned. Several glyphs in use are
 East-Asian *ambiguous* width: the rank digits `❶❷❸❹` and the effort glyphs
 `○◐●◉◈` (§4.17), the growth bar's elision `⋯` (U+22EF, §4.12), and the
-subagent status glyphs `▶` (U+25B6) and `■` (U+25A0) (§4.19). A terminal
+subagent status glyphs `▶` (U+25B6), `■` (U+25A0) and `…` (U+2026) (§4.19). A terminal
 configured to render ambiguous characters double-width overruns each row's
 budget by one column per such glyph — the elided bar by one, the identity group
 by up to five.
@@ -1129,9 +1126,9 @@ on a model switch). Unverified on a live Fable turn as of 2026-11-24. In
 `no_period_labels` and `no_bars` styles the three windows are told apart by
 position alone.
 
-**The agent panel's intensity is unverified.** The subagent row is built to
-leave intensity alone (§4.19), but how the panel renders it — dim like the main
-statusline, or not — has not been observed.
+**The agent panel's intensity is unverified.** The subagent row leaves
+intensity to the engine (§4.19), but how the panel draws it — dim like the main
+statusline, or not — has not been checked against the row's colours.
 
 ---
 
@@ -1176,3 +1173,4 @@ statusline, or not — has not been observed.
 | 2026-11-09 | Line 1's transcript context fallback reads the last `message` entry of `usage.iterations` when present, not the advisor-summed top-level usage (§4.12) |
 | 2026-11-12 | Subagent rows drop the per-call sparkline, its transcript read and cache kind `subcalls` (moved to §5); context colour after red is bright magenta, so the bar alternates bright magenta / magenta from 200k (NFR7); `statusline-line2` accepts `off`; `just test-bash32` reruns the suite under macOS `/bin/bash` |
 | 2026-11-24 | Fable weekly window on line 1 between 5h and 7d (§4.20): the repo is also a plugin whose mod copies the `7d_oi` response headers into `fable-<session_id>` in the state dir; `read_fable_limit`; payload `session_id` added to the one jq fork |
+| 2026-11-27 | Agent panel rows drawn by the mod's `ui.render` `AgentRow` hook (`hooks/agent-row.ts`, §4.19): status from the agent loop (`waiting` ⏸ with its time, `idle` ◌, `pending` …), effort from the last request, a 5 s re-ask while a row runs or waits; `subagent-statusline.sh`, `lib/subagent-display.sh`, `vislen_v` and `token_bar_width` removed |

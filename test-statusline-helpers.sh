@@ -52,8 +52,6 @@ fi
 source "$HERE/lib/account-display.sh" || { echo "FATAL: account-display.sh not found"; exit 2; }
 # shellcheck source=lib/line1-layout.sh
 source "$HERE/lib/line1-layout.sh" || { echo "FATAL: line1-layout.sh not found"; exit 2; }
-# shellcheck source=lib/subagent-display.sh
-source "$HERE/lib/subagent-display.sh" || { echo "FATAL: subagent-display.sh not found"; exit 2; }
 
 # Sanity: confirm source worked
 type vis_truncate >/dev/null 2>&1 || { echo "FATAL: vis_truncate not loaded"; exit 2; }
@@ -65,7 +63,6 @@ type layout_line1 >/dev/null 2>&1 || { echo "FATAL: layout_line1 not loaded"; ex
 type render_timer >/dev/null 2>&1 || { echo "FATAL: render_timer not loaded"; exit 2; }
 type render_model_sec >/dev/null 2>&1 || { echo "FATAL: render_model_sec not loaded"; exit 2; }
 type set_model_sec >/dev/null 2>&1 || { echo "FATAL: set_model_sec not loaded"; exit 2; }
-type sa_row >/dev/null 2>&1 || { echo "FATAL: sa_row not loaded"; exit 2; }
 
 cc_state_dir_init
 
@@ -1383,125 +1380,6 @@ echo "## _stat_sig"
 printf 'abcde' > "$TEST_TMP/sig-file"
 assert "size:mtime of a file" "$(_stat_sig "$TEST_TMP/sig-file")" "5:$(stat -c %Y "$TEST_TMP/sig-file" 2>/dev/null || stat -f %m "$TEST_TMP/sig-file")"
 assert "missing file → 0:0" "$(_stat_sig "$TEST_TMP/no-such-file")" "0:0"
-
-echo "## vislen_v counts what vislen counts"
-_vlv=ok _vlv_n=
-for _vlv_s in "" "abc" "${RED}ab${RESET}c" $'\033[38;5;12m❶\033[0m x' "𝐀b…" $'\033[49m\033[39m' "a${BOLD}m${RESET}m" "⛁ 117k ██▃"; do
-    vislen_v _vlv_n "$_vlv_s"
-    [[ "$_vlv_n" == "$(vislen "$_vlv_s")" ]] || _vlv="$(printf '%q' "$_vlv_s") → $_vlv_n"
-done
-assert "same width on plain, SGR-laden and multibyte strings" "$_vlv" "ok"
-
-echo "## token_bar_width matches display_token_bar"
-_tbw=ok _tbw_w=
-for _tbw_v in 0 1 49999 50000 50001 116800 400000 400001 1000000 1600000 5000000 '' x; do
-    for _tbw_m in '' elide; do
-        token_bar_width _tbw_w "$_tbw_v" $_tbw_m
-        [[ "$_tbw_w" == "$(vislen "$(display_token_bar "$_tbw_v" $_tbw_m)")" ]] || _tbw="$_tbw_v $_tbw_m"
-    done
-done
-assert "width equals the rendered bar's" "$_tbw" "ok"
-
-echo "## subagent row: model id → display name"
-assert "opus id"                 "$(sa_model_name claude-opus-5-5)"            "Opus 5.5"
-assert "fable id"                "$(sa_model_name claude-fable-5-1)"           "Fable 5.1"
-assert "date-suffixed sonnet id" "$(sa_model_name claude-sonnet-4-5-20250929)" "Sonnet 4.5"
-assert "haiku id"                "$(sa_model_name claude-haiku-4-5-20251001)"  "Haiku 4.5"
-assert "context-window suffix"   "$(sa_model_name 'claude-opus-4-8[1m]')"      "Opus 4.8"
-assert "major-only id"           "$(sa_model_name claude-opus-5)"              "Opus 5"
-assert "old version-first id"    "$(sa_model_name claude-3-5-sonnet-20241022)" "Sonnet 3.5"
-assert "unknown shape passes through" "$(sa_model_name gpt-something)"         "gpt-something"
-assert "empty → empty"           "$(sa_model_name '')"                         ""
-
-echo "## subagent row: status"
-assert "running: cyan play + elapsed" "$(sa_status_sec running 252)" "${CYAN}▶ 4m12${RESET_FG}"
-assert "completed: green check"       "$(sa_status_sec completed '')" "${GREEN}✔${RESET_FG}"
-assert "failed: red cross"            "$(sa_status_sec failed '')"    "${RED}✘${RESET_FG}"
-assert "killed: yellow square"        "$(sa_status_sec killed '')"    "${YELLOW}■${RESET_FG}"
-assert "unknown status: plain ?"      "$(sa_status_sec paused '')"    "?"
-assert "running without elapsed"      "$(sa_status_sec running '')"   "${CYAN}▶${RESET_FG}"
-
-echo "## subagent row: label"
-assert "type only"     "$(sa_label '' general-purpose)"   "general-purpose"
-assert "name and type" "$(sa_label scout Explore)"        "scout (Explore)"
-assert "name only"     "$(sa_label scout '')"             "scout"
-assert "neither"       "$(sa_label '' '')"                ""
-
-echo "## subagent row: assembly and width"
-_sa_strip() { printf '%s' "$1" | sed $'s/\x1b\\[[0-9;]*m//g'; }
-_sa_ic=$'\xef\x87\x80'
-_sa_st=$(sa_status_sec running 252)
-_sa_r() { sa_row "$1" "$_sa_st" general-purpose claude-opus-5-5 high 116800; }
-_sa_pre="▶ 4m12  general-purpose  ❷ Opus ● high  $_sa_ic 117k"
-assert "wide: every element"                 "$(_sa_strip "$(_sa_r 200)")" "$_sa_pre ██▃"
-assert "50 cols: the bar just fits"          "$(_sa_strip "$(_sa_r 50)")" "$_sa_pre ██▃"
-assert "49 cols: the bar goes first"         "$(_sa_strip "$(_sa_r 49)")" "$_sa_pre"
-assert "45 cols: then the model/effort labels" "$(_sa_strip "$(_sa_r 45)")" "▶ 4m12  general-purpose  ❷ ●  $_sa_ic 117k"
-assert "30 cols: then the agent label is cut" "$(_sa_strip "$(_sa_r 30)")" "▶ 4m12  general-…  ❷ ●  $_sa_ic 117k"
-assert "20 cols: agent label dropped"         "$(_sa_strip "$(_sa_r 20)")" "▶ 4m12  ❷ ●  $_sa_ic 117k"
-_sa_fit=ok
-for _sa_cols in 1 5 10 15 20 24 30 40 45 49 50 51 60 80; do
-    _sa_wd=$(vislen "$(_sa_r "$_sa_cols")")
-    (( _sa_wd <= _sa_cols )) || _sa_fit="$_sa_cols cols → $_sa_wd"
-done
-assert "never wider than columns" "$_sa_fit" "ok"
-assert "1M context: bar elided before it is dropped" \
-    "$(_sa_strip "$(sa_row 57 "$_sa_st" general-purpose claude-opus-5-5 high 1000000)")" \
-    "▶ 4m12  general-purpose  ❷ Opus ● high  $_sa_ic 1000k █████⋯██"
-assert "no model, effort or tokens" "$(_sa_strip "$(sa_row 80 "$_sa_st" general-purpose '' '' '')")" "▶ 4m12  general-purpose"
-assert "numeric effort budget is omitted" \
-    "$(_sa_strip "$(sa_row 80 "$_sa_st" '' claude-sonnet-5-5 16000 5000)")" "▶ 4m12  ❸ Sonnet  $_sa_ic  5k ▁"
-assert "gauge uses the line-1 value colour" \
-    "$([[ "$(sa_row 80 "$_sa_st" x '' '' 116800)" == *"${YELLOW}${_sa_ic} 117k"* ]] && echo yes)" "yes"
-
-echo "## subagent-statusline.sh end to end"
-_sa_now_ms=$(( $(date +%s) * 1000 ))
-# Sanitized from a real capture (subagent-payload.json): session id and paths
-# replaced, a named failed task and an effort added to cover those fields.
-_sa_payload=$(jq -c --argjson st $(( _sa_now_ms - 125000 )) '.tasks[0].startTime = $st' <<'JSON'
-{"session_id":"00000000-0000-0000-0000-000000000000","transcript_path":"/work/sess.jsonl","cwd":"/work/repo","prompt_id":"11111111-1111-1111-1111-111111111111","columns":95,"tasks":[
- {"id":"a1b2","type":"local_agent","agentType":"general-purpose","status":"running","description":"Remove cost estimate, build agent rows","label":"Editing CLAUDE.md","startTime":0,"model":"claude-opus-5-5","contextWindowSize":1000000,"tokenCount":116800,"tokenSamples":[94248,99361,110659,116800],"cwd":"/work/repo"},
- {"id":"c3d4","type":"local_agent","agentType":"general-purpose","status":"completed","description":"Survey","label":"Survey","startTime":1794003820486,"model":"claude-sonnet-5-5","contextWindowSize":1000000,"tokenCount":59714,"tokenSamples":[59714],"cwd":"/work/repo"},
- {"id":"e5f6","name":"scout","type":"local_agent","agentType":"Explore","status":"failed","description":"Look around","label":"Look around","startTime":1794003820486,"effort":"high","tokenCount":0,"tokenSamples":[],"cwd":"/work/repo"}]}
-JSON
-)
-_sa_state="$TEST_TMP/sa-state"
-_sa_run() { # $1=stdin → stdout; stderr discarded, exit status appended as "rc=N"
-    local out rc
-    out=$(printf '%s' "$1" | HOME="$_sp_home" CC_STATUSLINE_STATE_DIR="$_sa_state" \
-        bash "$HERE/subagent-statusline.sh" 2>/dev/null)
-    rc=$?
-    printf '%s\nrc=%d' "$out" "$rc"
-}
-_sa_out=$(_sa_run "$_sa_payload")
-assert "one JSON line per task, ids echoed in order, exit 0" \
-    "$(printf '%s\n' "$_sa_out" | sed '$d' | jq -r .id 2>&1 | paste -sd, -)|${_sa_out##*$'\n'}" "a1b2,c3d4,e5f6|rc=0"
-_sa_rows=$(printf '%s\n' "$_sa_out" | sed '$d' | jq -r .content 2>/dev/null)
-_sa_r1=$(_sa_strip "$(sed -n 1p <<< "$_sa_rows")")
-assert "running row: status, type, model, gauge" \
-    "$([[ "$_sa_r1" =~ ^▶\ 2m0[456]\ \ general-purpose\ \ ❷\ Opus\ \ $_sa_ic\ 117k\ ██▃$ ]] && echo yes || printf '%q' "$_sa_r1")" "yes"
-assert "completed row" \
-    "$(_sa_strip "$(sed -n 2p <<< "$_sa_rows")")" "✔  general-purpose  ❸ Sonnet  $_sa_ic 60k █▂"
-assert "failed row: name, effort, zero gauge" \
-    "$(_sa_strip "$(sed -n 3p <<< "$_sa_rows")")" "✘  scout (Explore)  ● high  $_sa_ic   0"
-_sa_wide=ok
-while IFS= read -r _sa_line; do
-    (( $(vislen "$_sa_line") <= 95 )) || _sa_wide=$(vislen "$_sa_line")
-done <<< "$_sa_rows"
-assert "rows fit the payload's columns" "$_sa_wide" "ok"
-assert "rows never change intensity (panel dim state unknown)" \
-    "$([[ "$_sa_rows" == *$'\033[2m'* || "$_sa_rows" == *$'\033[22m'* || "$_sa_rows" == *$'\033[0m'* ]] && echo touched || echo clean)" "clean"
-assert "payload dumped to the state dir" "$(cat "$_sa_state/subagent-payload.json" 2>/dev/null)" "$_sa_payload"
-_sa_narrow=$(_sa_run "$(jq -c '.columns = 30' <<< "$_sa_payload")")
-_sa_nw=ok
-while IFS= read -r _sa_line; do
-    (( $(vislen "$_sa_line") <= 30 )) || _sa_nw=$(vislen "$_sa_line")
-done <<< "$(printf '%s\n' "$_sa_narrow" | sed '$d' | jq -r .content 2>/dev/null)"
-assert "30 columns: rows still fit" "$_sa_nw" "ok"
-assert "garbage stdin: no output, exit 0" "$(_sa_run 'not json {')" $'\nrc=0'
-assert "empty stdin: no output, exit 0"   "$(_sa_run '')" $'\nrc=0'
-assert "no tasks: no output, exit 0"      "$(_sa_run '{"tasks":[]}')" $'\nrc=0'
-assert "tasks not an array: no output, exit 0" "$(_sa_run '{"tasks":"x"}')" $'\nrc=0'
 
 echo
 if (( FAIL == 0 )); then
