@@ -65,10 +65,11 @@ Code's default row.
   and draws the agent panel's rows (§4.19).
   It loads from the dogfood copy (`just dogfood`); `claude plugin validate .`
   checks it.
-- **External account lib.** `account-validation.sh` (`get_mode`,
-  `get_api_provider`, `validate_state`) lives in `../cc-switch`, located via
-  `$CC_STATUSLINE_ACCOUNT_LIB` → `~/.claude/statusline-account-lib` → default
-  path; absent, no-op fallbacks apply (mode `plan`).
+- **Account lib.** `lib/account-validation.sh` (`get_mode`,
+  `get_api_provider`, `validate_state` and its `check_*` helpers) is also
+  sourced by the `claude-account` switcher in `../cc-switch`: keep those
+  names and its overridable path variables (`CLAUDE_DIR`, `MODE_FILE`, …)
+  stable, and change them in both repos together (design §4.21).
 - Display logic is kept in pure functions so the test file can source `lib/`
   and assert on them directly; regressions get a fixture there.
 

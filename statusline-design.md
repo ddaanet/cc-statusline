@@ -8,7 +8,8 @@ rationale is the point.
 this repository — everything Claude Code renders below the prompt, and the
 agent panel's subagent rows. Account switching itself is in the cc-switch repository's
 `account-switcher-design.md`; the statusline only
-*reads* the mode it publishes.
+*reads* the mode it publishes, through `lib/account-validation.sh`, which
+lives here and which the switcher sources (§4.21).
 
 ---
 
@@ -137,7 +138,7 @@ it by shape, not by colour.
 | `lib/colors.sh` | SGR constants: `RESET`, `RESET_FG`, `RESET_DIM`, `BOLD` |
 | `hooks/register.ts`, `hooks/fable.ts` | The cc-statusline mod (plugin `.claude-plugin/plugin.json`): copies the Fable weekly window from model-response headers into the state dir, one file per session (§4.20), and draws the agent panel's rows (§4.19) |
 | `hooks/agent-row.ts` | Pure agent-panel row: model-id mapping, status, label, effort, context gauge, width fitting (`agentRow`) (§4.19) |
-| *external* `account-validation.sh` | `get_mode` / `get_api_provider` / `validate_state`, shared with the `claude-account` switcher and kept in that repo. Located via `$CC_STATUSLINE_ACCOUNT_LIB`, else the first line of `~/.claude/statusline-account-lib`, else `$HOME/code/cc-switch/lib/account-validation.sh`. Absent → no-op fallbacks (mode `plan`, provider `anthropic`, state consistent) and the account badge is skipped |
+| `lib/account-validation.sh` | Account state checks `get_mode` / `get_api_provider` / `validate_state` (§4.21); the `claude-account` switcher in `../cc-switch` sources this file |
 
 The entry point resolves its own directory through its `~/.claude/` symlink (a `while [ -L ]` walk, no `readlink -f`, for bash 3.2) and sources `lib/` relative to it.
 
@@ -1003,9 +1004,36 @@ neither to the statusline payload, whose `rate_limits` holds only
   so it takes the same `A%/B% C` form, the 99 → 100 promotion (§4.15) and the
   7-day reset format. Absent, line 1 is unchanged.
 
+### 4.21 The account-validation lib lives here (2026-11-28)
+
+`lib/account-validation.sh` (`get_mode`, `get_api_provider`,
+`check_oauth_in_keychain`, `check_api_in_claude_env`, `validate_state`) is
+this repository's file, sourced relative to the script like every other
+`lib/` module. The `claude-account` switcher in `../cc-switch` writes the
+state these functions read and sources this file from here; it is the one
+that needs a sibling checkout, so the stability promise now runs from this repo
+to that one: keep the public names and the overridable path variables
+(`CLAUDE_DIR`, `MODE_FILE`, `CONFIG_FILE`, …) stable for it.
+
+**Why:** the statusline always has its lib, so the external locator
+(`$CC_STATUSLINE_ACCOUNT_LIB`, the `~/.claude/statusline-account-lib` pointer
+file, the `~/code/cc-switch` default) and the no-op fallbacks are gone. A user
+without the switcher loses nothing: with no `~/.claude/account-mode`,
+`get_mode` says `plan`, and `render_account` (the only caller of
+`validate_state`) runs only outside plan mode.
+
 ---
 
 ## 5. Rejected Alternatives
+
+**Keeping `account-validation.sh` in `../cc-switch`** (2026-11-06, reversed
+2026-11-28). The statusline located it through an env var, a pointer file and
+a default path, and fell back to no-op stubs when none was there, so a missing
+or moved checkout silently dropped the account badge. See §4.21.
+
+**Duplicating the account checks in both repositories** (considered
+2026-11-28). Two copies of `validate_state` drift, and the switcher's
+`status` and the statusline's badge would then disagree on the same state.
 
 **Estimating subagent cost** (2026-07-12, reversed 2026-11-06). Line 1's `$`
 used to add an estimate for the session's subagents to the payload's
@@ -1174,3 +1202,4 @@ statusline, or not — has not been checked against the row's colours.
 | 2026-11-12 | Subagent rows drop the per-call sparkline, its transcript read and cache kind `subcalls` (moved to §5); context colour after red is bright magenta, so the bar alternates bright magenta / magenta from 200k (NFR7); `statusline-line2` accepts `off`; `just test-bash32` reruns the suite under macOS `/bin/bash` |
 | 2026-11-24 | Fable weekly window on line 1 between 5h and 7d (§4.20): the repo is also a plugin whose mod copies the `7d_oi` response headers into `fable-<session_id>` in the state dir; `read_fable_limit`; payload `session_id` added to the one jq fork |
 | 2026-11-27 | Agent panel rows drawn by the mod's `ui.render` `AgentRow` hook (`hooks/agent-row.ts`, §4.19): status from the agent loop (`waiting` ⏸ with its time, `idle` ◌, `pending` …), effort from the last request, a 5 s re-ask while a row runs or waits; `subagent-statusline.sh`, `lib/subagent-display.sh`, `vislen_v` and `token_bar_width` removed |
+| 2026-11-28 | `account-validation.sh` moved into this repository as `lib/account-validation.sh` (§4.21); `../cc-switch` sources it from here; `$CC_STATUSLINE_ACCOUNT_LIB`, the `statusline-account-lib` pointer file, the default path and the no-op fallbacks removed; keeping the file in cc-switch and duplicating it moved to §5 |

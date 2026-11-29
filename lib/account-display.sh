@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Account display functions for the statusline.
-# Deps (source before this file): colors.sh, format-utils.sh, account-validation.sh (from ../cc-switch)
+# Deps (source before this file): colors.sh, format-utils.sh, account-validation.sh
 # Globals consumed: GREEN YELLOW RED MAGENTA BOLD RESET_DIM
 # Globals consumed (set by orchestrator): $input $MODE $PROVIDER
 

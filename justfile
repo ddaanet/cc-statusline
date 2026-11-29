@@ -26,10 +26,6 @@ install:
       }
     }
     JSON
-    echo
-    echo "Optional: point the account badge at the claude-account lib with"
-    echo "  echo /path/to/account-validation.sh > ~/.claude/statusline-account-lib"
-    echo "  (default: ~/code/cc-switch/lib/account-validation.sh)"
 
 # Remove the symlink (the settings.json block stays; remove it by hand)
 uninstall:

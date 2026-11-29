@@ -41,7 +41,11 @@ path written out in full (Claude Code does not expand `~`):
 Installation is a script rather than a plugin because a plugin's `settings`
 cannot carry `statusLine`: only the `agent` and `subagentStatusLine` keys take
 effect from a plugin. The agent-panel rows and the Fable weekly limit come from
-the plugin: `/plugin install cc-statusline@ddaanet`.
+the plugin; install it from Claude Code:
+
+```
+/plugin install cc-statusline@ddaanet
+```
 
 ## Subagent rows
 
@@ -60,19 +64,13 @@ With the plugin installed, each row of the agent panel shows, left to right:
 No cost is shown. When the row is narrow, the bar goes first, then the labels.
 If the row cannot be built, Claude Code keeps its default row.
 
-## Account badge (optional)
+## Account badge
 
-The account mode badge (`plan` / `API`, consistency check) comes from
-`account-validation.sh`, which belongs to the `claude-account` switcher in the
-`../cc-switch` repository and is not part of this one. The statusline looks for it in this order:
-
-1. `$CC_STATUSLINE_ACCOUNT_LIB`
-2. the first line of `~/.claude/statusline-account-lib`
-3. `$HOME/code/cc-switch/lib/account-validation.sh`
-
-When none exists the badge is skipped: mode defaults to `plan`, the state is
-treated as consistent, and the script still exits 0. The test suite resolves
-the library the same way and says which it used.
+The account line (`API` with its provider, or `Auth state inconsistent`) shows
+when the `claude-account` switcher from the `../cc-switch` repository has put
+Claude Code in API mode. Its state checks are `lib/account-validation.sh`,
+which lives here and which the switcher sources. Without the switcher, the mode
+is `plan` and nothing extra is shown.
 
 ## Configuration
 

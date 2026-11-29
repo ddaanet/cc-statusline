@@ -104,18 +104,6 @@ done
 SCRIPT_DIR=$(cd "$(dirname "$_src")" && pwd -P)
 unset _src _dir
 
-# Account-validation library (get_mode, get_api_provider, validate_state) lives
-# outside this repo, next to the claude-account switcher. Resolution order:
-#   1. $CC_STATUSLINE_ACCOUNT_LIB
-#   2. first line of ~/.claude/statusline-account-lib
-#   3. $HOME/code/cc-switch/lib/account-validation.sh
-# When the file is absent the account badge is skipped: mode defaults to "plan"
-# and the state is treated as consistent.
-if [[ -z "${CC_STATUSLINE_ACCOUNT_LIB:-}" && -r "$HOME/.claude/statusline-account-lib" ]]; then
-    IFS= read -r CC_STATUSLINE_ACCOUNT_LIB < "$HOME/.claude/statusline-account-lib" || true
-fi
-: "${CC_STATUSLINE_ACCOUNT_LIB:=$HOME/code/cc-switch/lib/account-validation.sh}"
-
 # Source modules in dependency order
 # shellcheck source=lib/colors.sh
 source "$SCRIPT_DIR/lib/colors.sh" || exit 1
@@ -138,14 +126,8 @@ source "$SCRIPT_DIR/lib/sparkline.sh" || exit 1
 source "$SCRIPT_DIR/lib/turn-stats.sh" || exit 1
 # shellcheck source=lib/context-display.sh
 source "$SCRIPT_DIR/lib/context-display.sh" || exit 1
-if [[ -r "$CC_STATUSLINE_ACCOUNT_LIB" ]]; then
-    # shellcheck source=/dev/null
-    source "$CC_STATUSLINE_ACCOUNT_LIB" || exit 1
-else
-    get_mode() { echo plan; }
-    get_api_provider() { echo anthropic; }
-    validate_state() { return 0; }
-fi
+# shellcheck source=lib/account-validation.sh
+source "$SCRIPT_DIR/lib/account-validation.sh" || exit 1
 # shellcheck source=lib/account-display.sh
 source "$SCRIPT_DIR/lib/account-display.sh" || exit 1
 # shellcheck source=lib/line1-layout.sh

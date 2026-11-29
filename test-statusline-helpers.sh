@@ -15,14 +15,6 @@ unset XDG_RUNTIME_DIR
 _st_dir="$TEST_TMP/state"
 export CC_STATUSLINE_STATE_DIR="$_st_dir"
 
-# Account-validation lib: same resolution as statusline-command.sh
-# (env var, pointer file, default); fallbacks when absent.
-if [[ -z "${CC_STATUSLINE_ACCOUNT_LIB:-}" && -r "$HOME/.claude/statusline-account-lib" ]]; then
-    IFS= read -r CC_STATUSLINE_ACCOUNT_LIB < "$HOME/.claude/statusline-account-lib" || true
-fi
-: "${CC_STATUSLINE_ACCOUNT_LIB:=$HOME/code/cc-switch/lib/account-validation.sh}"
-export CC_STATUSLINE_ACCOUNT_LIB
-
 # shellcheck source=lib/format-utils.sh
 source "$HERE/lib/format-utils.sh" || { echo "FATAL: format-utils.sh not found"; exit 2; }
 # shellcheck source=lib/colors.sh
@@ -37,17 +29,8 @@ source "$HERE/lib/context-display.sh" || { echo "FATAL: context-display.sh not f
 source "$HERE/lib/sparkline.sh" || { echo "FATAL: sparkline.sh not found"; exit 2; }
 # shellcheck source=lib/turn-stats.sh
 source "$HERE/lib/turn-stats.sh" || { echo "FATAL: turn-stats.sh not found"; exit 2; }
-# shellcheck disable=SC2317  # fallbacks are invoked indirectly by account-display.sh
-if [[ -r "$CC_STATUSLINE_ACCOUNT_LIB" ]]; then
-    echo "account lib: $CC_STATUSLINE_ACCOUNT_LIB"
-    # shellcheck source=/dev/null
-    source "$CC_STATUSLINE_ACCOUNT_LIB" || { echo "FATAL: cannot source $CC_STATUSLINE_ACCOUNT_LIB"; exit 2; }
-else
-    echo "account lib absent ($CC_STATUSLINE_ACCOUNT_LIB): using no-op fallbacks"
-    get_mode() { echo plan; }
-    get_api_provider() { echo anthropic; }
-    validate_state() { return 0; }
-fi
+# shellcheck source=lib/account-validation.sh
+source "$HERE/lib/account-validation.sh" || { echo "FATAL: account-validation.sh not found"; exit 2; }
 # shellcheck source=lib/account-display.sh
 source "$HERE/lib/account-display.sh" || { echo "FATAL: account-display.sh not found"; exit 2; }
 # shellcheck source=lib/line1-layout.sh
