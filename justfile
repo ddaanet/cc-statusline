@@ -15,12 +15,9 @@ install:
     mkdir -p ~/.claude
     ln -sf "{{ justfile_directory() }}/statusline-command.sh" {{ link }}
     echo "Installed {{ link }} -> {{ justfile_directory() }}/statusline-command.sh"
-    # 0.1.1 also linked a subagentStatusLine renderer, since removed
-    old=~/.claude/subagent-statusline.sh
-    # a link into this checkout, or one left dangling by a moved or re-cloned one
-    if [ -L "$old" ] && { [ ! -e "$old" ] || [ "$(readlink "$old")" = "{{ justfile_directory() }}/subagent-statusline.sh" ]; }; then
-        rm -f "$old"
-        echo "Removed $old (0.1.1's agent-row renderer; the plugin draws those rows)"
+    # 0.1.1 also linked a subagentStatusLine renderer, since removed: warn, never delete
+    if [ -L ~/.claude/subagent-statusline.sh ]; then
+        echo "~/.claude/subagent-statusline.sh is 0.1.1's agent-row renderer link: remove it, the plugin draws those rows"
     fi
     if grep -q '"subagentStatusLine"' ~/.claude/settings.json 2>/dev/null; then
         echo "~/.claude/settings.json still has a subagentStatusLine block: remove it if it runs subagent-statusline.sh"
