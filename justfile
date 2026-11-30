@@ -17,7 +17,8 @@ install:
     echo "Installed {{ link }} -> {{ justfile_directory() }}/statusline-command.sh"
     # 0.1.1 also linked a subagentStatusLine renderer, since removed
     old=~/.claude/subagent-statusline.sh
-    if [ -L "$old" ] && [ "$(readlink "$old")" = "{{ justfile_directory() }}/subagent-statusline.sh" ]; then
+    # a link into this checkout, or one left dangling by a moved or re-cloned one
+    if [ -L "$old" ] && { [ ! -e "$old" ] || [ "$(readlink "$old")" = "{{ justfile_directory() }}/subagent-statusline.sh" ]; }; then
         rm -f "$old"
         echo "Removed $old (0.1.1's agent-row renderer; the plugin draws those rows)"
     fi
