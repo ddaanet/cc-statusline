@@ -17,19 +17,23 @@ The living design document is `statusline-design.md`; decisions are in
 
 ## Install
 
+The status line itself needs a clone of this repository: the script, `lib/`
+and the justfile are not shipped in the plugin. From the clone:
+
 ```sh
 just install
 ```
 
-This symlinks `~/.claude/statusline-command.sh` to the script in this checkout
-and prints the settings block. Then add to `~/.claude/settings.json`, with the
-path written out in full (Claude Code does not expand `~`):
+This symlinks `~/.claude/statusline-command.sh` to `statusline-command.sh` in
+this checkout and prints the settings block with your home directory filled
+in. Add it to `~/.claude/settings.json`, with the path written out in full
+(Claude Code does not expand `~`):
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "/Users/david/.claude/statusline-command.sh",
+    "command": "/Users/you/.claude/statusline-command.sh",
     "refreshInterval": 60
   }
 }
@@ -40,10 +44,11 @@ path written out in full (Claude Code does not expand `~`):
 
 Installation is a script rather than a plugin because a plugin's `settings`
 cannot carry `statusLine`: only the `agent` and `subagentStatusLine` keys take
-effect from a plugin. The agent-panel rows and the Fable weekly limit come from
-the plugin; install it from Claude Code:
+effect from a plugin. The plugin alone gives only the agent-panel rows and the
+Fable weekly limit, which line 1 reads; install it from Claude Code:
 
 ```
+/plugin marketplace add ddaanet/claude-plugins
 /plugin install cc-statusline@ddaanet
 ```
 
@@ -66,11 +71,13 @@ If the row cannot be built, Claude Code keeps its default row.
 
 ## Account badge
 
-The account line (`API` with its provider, or `Auth state inconsistent`) shows
-when the `claude-account` switcher from the `../cc-switch` repository has put
-Claude Code in API mode. Its state checks are `lib/account-validation.sh`,
-which lives here and which the switcher sources. Without the switcher, the mode
-is `plan` and nothing extra is shown.
+The account line shows when the `claude-account` switcher from the
+`../cc-switch` repository has put Claude Code in API mode: `API` followed by
+the scheduled switchback time, `No auto-switchback`, or token usage (today and
+7 days, for OpenRouter), or `Auth state inconsistent` when the account state
+checks fail. Its state checks are `lib/account-validation.sh`, which lives
+here and which the switcher sources. Without the switcher, the mode is `plan`
+and nothing extra is shown.
 
 ## Configuration
 
