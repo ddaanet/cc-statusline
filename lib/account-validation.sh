@@ -87,7 +87,6 @@ validate_state() {
             openrouter) want_url='https://openrouter.ai/api' want_helper=false ;;
             anthropic)  want_url=''                          want_helper=true ;;
             litellm)    want_url='http://localhost:4000'     want_helper=false ;;
-            '')         return 1 ;;  # Inconsistent: account-config.json unreadable
             *)          return 0 ;;  # Unknown provider: only the checks above apply
         esac
         if [[ -n "$want_url" ]]; then
