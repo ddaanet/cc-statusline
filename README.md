@@ -39,6 +39,11 @@ in. Add it to `~/.claude/settings.json`, with the path written out in full
 }
 ```
 
+Upgrading from 0.1.1: remove the `subagentStatusLine` block from
+`~/.claude/settings.json` (its script is gone; the plugin draws the agent
+rows). `just install` deletes the old `~/.claude/subagent-statusline.sh`
+link and warns while the block is still there.
+
 `just uninstall` removes the symlink. `just test`, `just lint` and
 `just precommit` run the suite and shellcheck.
 
