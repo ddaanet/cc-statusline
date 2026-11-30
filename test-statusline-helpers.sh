@@ -1375,7 +1375,10 @@ assert "public functions defined" "$_av_names" "ok"
 _av() {
     local d; d=$(mktemp -d "$TEST_TMP/av.XXXXXX")
     printf '%s\n' "$1" > "$d/account-mode"
-    printf '{"api_provider":"%s"}\n' "$2" > "$d/account-config.json"
+    case $2 in  # a value opening with { is written as the whole config
+        '{'*) printf '%s\n' "$2" ;;
+        *)    printf '{"api_provider":"%s"}\n' "$2" ;;
+    esac > "$d/account-config.json"
     [[ -n "$3" ]] && printf '%s\n' "$3" > "$d/claude-env"
     printf '%s\n' "$4" > "$d/settings.json"
     [[ -n "${5:-}" ]] && printf '%s\n' "$5" > "$d/saved-oauth-creds"
@@ -1404,6 +1407,7 @@ assert "litellm: localhost base URL, no helper" \
     "$(_av api litellm "$_av_key"$'\n''ANTHROPIC_BASE_URL="http://localhost:4000"' '{}')" "consistent"
 assert "litellm: wrong base URL" \
     "$(_av api litellm "$_av_key"$'\n''ANTHROPIC_BASE_URL="https://openrouter.ai/api"' '{}')" "inconsistent"
+assert "malformed account-config.json" "$(_av api '{not json' "$_av_key" "$_av_helper" 2>/dev/null)" "inconsistent"
 assert "unknown provider: only the key checks apply" "$(_av api other "$_av_key" "$_av_helper")" "consistent"
 # claude-account runs under set -e with provider=$(get_api_provider): a malformed
 # config must print an empty provider and return 0, not kill the switcher.
