@@ -27,7 +27,7 @@ get_mode() {
 # Get API provider from config
 get_api_provider() {
     if [[ -f "$CONFIG_FILE" ]]; then
-        jq -r '.api_provider // "anthropic"' "$CONFIG_FILE"
+        jq -r '.api_provider // "anthropic"' "$CONFIG_FILE" || true
     else
         echo "anthropic"
     fi

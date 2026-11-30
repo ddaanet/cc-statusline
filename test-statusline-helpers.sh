@@ -1405,6 +1405,15 @@ assert "litellm: localhost base URL, no helper" \
 assert "litellm: wrong base URL" \
     "$(_av api litellm "$_av_key"$'\n''ANTHROPIC_BASE_URL="https://openrouter.ai/api"' '{}')" "inconsistent"
 assert "unknown provider: only the key checks apply" "$(_av api other "$_av_key" "$_av_helper")" "consistent"
+# claude-account runs under set -e with provider=$(get_api_provider): a malformed
+# config must print an empty provider and return 0, not kill the switcher.
+_av_d=$(mktemp -d "$TEST_TMP/av.XXXXXX")
+printf '{not json\n' > "$_av_d/account-config.json"
+assert "get_api_provider: malformed config prints nothing, returns 0" \
+    "$(CONFIG_FILE=$_av_d/account-config.json; get_api_provider 2>/dev/null; echo "|$?")" "|0"
+assert "get_api_provider: no config file → anthropic" \
+    "$(CONFIG_FILE=$_av_d/none.json; get_api_provider; echo "|$?")" "anthropic"$'\n''|0'
+assert "get_mode: no mode file → plan" "$(MODE_FILE=$_av_d/none; get_mode)" "plan"
 
 echo
 if (( FAIL == 0 )); then
