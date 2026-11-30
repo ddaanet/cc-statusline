@@ -27,8 +27,7 @@ get_mode() {
 # Get API provider from config
 get_api_provider() {
     if [[ -f "$CONFIG_FILE" ]]; then
-        local provider; provider=$(jq -r '.api_provider // "anthropic"' "$CONFIG_FILE")
-        echo "$provider"
+        jq -r '.api_provider // "anthropic"' "$CONFIG_FILE"
     else
         echo "anthropic"
     fi
@@ -82,31 +81,24 @@ validate_state() {
             return 1  # Inconsistent: OAuth still in keychain
         fi
 
-        # Check if provider configuration matches active settings
-        if [[ "$provider" == "openrouter" ]]; then
-            # OpenRouter: Should have BASE_URL and no apiKeyHelper
-            if ! grep -q 'ANTHROPIC_BASE_URL="https://openrouter.ai/api"' "$CLAUDE_ENV_FILE" 2>/dev/null; then
-                return 1  # Inconsistent: OpenRouter configured but BASE_URL missing/wrong
+        # The provider's expected base URL (empty: none may be set) and apiKeyHelper
+        local want_url want_helper has_helper=false
+        case "$provider" in
+            openrouter) want_url='https://openrouter.ai/api' want_helper=false ;;
+            anthropic)  want_url=''                          want_helper=true ;;
+            litellm)    want_url='http://localhost:4000'     want_helper=false ;;
+            *)          return 0 ;;  # Unknown provider: only the checks above apply
+        esac
+        if [[ -n "$want_url" ]]; then
+            if ! grep -qF "ANTHROPIC_BASE_URL=\"$want_url\"" "$CLAUDE_ENV_FILE" 2>/dev/null; then
+                return 1  # Inconsistent: BASE_URL missing/wrong
             fi
-            if jq -e '.apiKeyHelper' "$SETTINGS_JSON" &>/dev/null; then
-                return 1  # Inconsistent: OpenRouter should not have apiKeyHelper
-            fi
-        elif [[ "$provider" == "anthropic" ]]; then
-            # Anthropic: Should NOT have BASE_URL and SHOULD have apiKeyHelper
-            if grep -q 'ANTHROPIC_BASE_URL=' "$CLAUDE_ENV_FILE" 2>/dev/null; then
-                return 1  # Inconsistent: Anthropic should not have BASE_URL set
-            fi
-            if ! jq -e '.apiKeyHelper' "$SETTINGS_JSON" &>/dev/null; then
-                return 1  # Inconsistent: Anthropic should have apiKeyHelper
-            fi
-        elif [[ "$provider" == "litellm" ]]; then
-            # LiteLLM: Should have BASE_URL=localhost:4000 and no apiKeyHelper
-            if ! grep -q 'ANTHROPIC_BASE_URL="http://localhost:4000"' "$CLAUDE_ENV_FILE" 2>/dev/null; then
-                return 1  # Inconsistent: LiteLLM configured but BASE_URL missing/wrong
-            fi
-            if jq -e '.apiKeyHelper' "$SETTINGS_JSON" &>/dev/null; then
-                return 1  # Inconsistent: LiteLLM should not have apiKeyHelper
-            fi
+        elif grep -q 'ANTHROPIC_BASE_URL=' "$CLAUDE_ENV_FILE" 2>/dev/null; then
+            return 1  # Inconsistent: BASE_URL set for a provider that takes none
+        fi
+        jq -e '.apiKeyHelper' "$SETTINGS_JSON" &>/dev/null && has_helper=true
+        if [[ "$has_helper" != "$want_helper" ]]; then
+            return 1  # Inconsistent: apiKeyHelper present/absent against the provider
         fi
     fi
 

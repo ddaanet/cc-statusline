@@ -1364,6 +1364,48 @@ printf 'abcde' > "$TEST_TMP/sig-file"
 assert "size:mtime of a file" "$(_stat_sig "$TEST_TMP/sig-file")" "5:$(stat -c %Y "$TEST_TMP/sig-file" 2>/dev/null || stat -f %m "$TEST_TMP/sig-file")"
 assert "missing file → 0:0" "$(_stat_sig "$TEST_TMP/no-such-file")" "0:0"
 
+echo "## account-validation: the API ../cc-switch sources"
+_av_names=ok
+for _av_fn in get_mode get_api_provider check_oauth_in_keychain check_api_in_claude_env validate_state; do
+    [[ "$(type -t "$_av_fn")" == function ]] || _av_names="$_av_fn missing"
+done
+assert "public functions defined" "$_av_names" "ok"
+# _av MODE PROVIDER ENV-LINES SETTINGS-JSON [OAUTH-CREDS]: validate_state against a fixture dir.
+# security is stubbed so no real keychain is read; OAuth comes from the creds file only.
+_av() {
+    local d; d=$(mktemp -d "$TEST_TMP/av.XXXXXX")
+    printf '%s\n' "$1" > "$d/account-mode"
+    printf '{"api_provider":"%s"}\n' "$2" > "$d/account-config.json"
+    [[ -n "$3" ]] && printf '%s\n' "$3" > "$d/claude-env"
+    printf '%s\n' "$4" > "$d/settings.json"
+    [[ -n "${5:-}" ]] && printf '%s\n' "$5" > "$d/saved-oauth-creds"
+    (
+        security() { return 1; }
+        CLAUDE_DIR=$d MODE_FILE=$d/account-mode CONFIG_FILE=$d/account-config.json \
+        CLAUDE_ENV_FILE=$d/claude-env SETTINGS_JSON=$d/settings.json OAUTH_CREDS_FILE=$d/saved-oauth-creds
+        if validate_state; then echo consistent; else echo inconsistent; fi
+    )
+}
+_av_key='ANTHROPIC_API_KEY="k"'
+_av_helper='{"apiKeyHelper":"h"}'
+assert "plan with OAuth creds and no key" "$(_av plan anthropic '' '{}' creds)" "consistent"
+assert "plan with a key in claude-env" "$(_av plan anthropic "$_av_key" '{}' creds)" "inconsistent"
+assert "plan without OAuth creds" "$(_av plan anthropic '' '{}' '')" "inconsistent"
+assert "api without a key" "$(_av api anthropic '' "$_av_helper")" "inconsistent"
+assert "anthropic: no base URL, apiKeyHelper" "$(_av api anthropic "$_av_key" "$_av_helper")" "consistent"
+assert "anthropic: without apiKeyHelper" "$(_av api anthropic "$_av_key" '{}')" "inconsistent"
+assert "anthropic: with a base URL" "$(_av api anthropic "$_av_key"$'\n''ANTHROPIC_BASE_URL="x"' "$_av_helper")" "inconsistent"
+assert "openrouter: its base URL, no helper" \
+    "$(_av api openrouter 'ANTHROPIC_AUTH_TOKEN="t"'$'\n''ANTHROPIC_BASE_URL="https://openrouter.ai/api"' '{}')" "consistent"
+assert "openrouter: with apiKeyHelper" \
+    "$(_av api openrouter 'ANTHROPIC_AUTH_TOKEN="t"'$'\n''ANTHROPIC_BASE_URL="https://openrouter.ai/api"' "$_av_helper")" "inconsistent"
+assert "openrouter: base URL missing" "$(_av api openrouter 'ANTHROPIC_AUTH_TOKEN="t"' '{}')" "inconsistent"
+assert "litellm: localhost base URL, no helper" \
+    "$(_av api litellm "$_av_key"$'\n''ANTHROPIC_BASE_URL="http://localhost:4000"' '{}')" "consistent"
+assert "litellm: wrong base URL" \
+    "$(_av api litellm "$_av_key"$'\n''ANTHROPIC_BASE_URL="https://openrouter.ai/api"' '{}')" "inconsistent"
+assert "unknown provider: only the key checks apply" "$(_av api other "$_av_key" "$_av_helper")" "consistent"
+
 echo
 if (( FAIL == 0 )); then
     printf 'PASS  %d tests\n' "$PASS"

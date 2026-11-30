@@ -1,6 +1,7 @@
 // The agent panel's subagent rows (statusline-design.md §4.19), drawn as the
 // `body` of a `ui.render` hook on `AgentRow`: line 1's glyphs, colours and
-// context gauge, fitted to the row's columns. Pure: the hook passes the agent, the row's columns and the time.
+// context gauge, fitted to the row's columns. Pure: the hook passes the
+// agent, the row's columns and the time.
 //
 // Intensity is never touched: the row is dim or bold as the engine selects
 // it, so segments close with the foreground reset only, never SGR 0, 1, 2 or
