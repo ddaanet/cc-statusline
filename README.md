@@ -4,7 +4,8 @@ A two-to-three line status line for Claude Code, in plain bash: model, effort,
 directory, git branch, cost (main thread, as Claude Code reports it) and
 context usage on line 1; account mode or plan
 rate limits on line 2; an optional per-call token sparkline or per-turn stats
-line. A second script renders the rows of the agent panel, one per subagent.
+line. Its plugin, a Claude Code mod, draws the rows of the agent panel, one per
+subagent.
 The living design document is `statusline-design.md`; decisions are in
 `docs/decisions/`, dated specs and plans in `plans/`.
 
@@ -16,69 +17,72 @@ The living design document is `statusline-design.md`; decisions are in
 
 ## Install
 
+The status line itself needs a clone of this repository: the script, `lib/`
+and the justfile are not shipped in the plugin. From the clone:
+
 ```sh
 just install
 ```
 
-This symlinks `~/.claude/statusline-command.sh` and
-`~/.claude/subagent-statusline.sh` to the scripts in this checkout and prints
-the settings blocks. Then add to `~/.claude/settings.json`, with the paths
-written out in full (Claude Code does not expand `~`):
+This symlinks `~/.claude/statusline-command.sh` to `statusline-command.sh` in
+this checkout and prints the settings block with your home directory filled
+in. Add it to `~/.claude/settings.json`, with the path written out in full
+(Claude Code does not expand `~`):
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "/Users/david/.claude/statusline-command.sh",
+    "command": "/Users/you/.claude/statusline-command.sh",
     "refreshInterval": 60
-  },
-  "subagentStatusLine": {
-    "type": "command",
-    "command": "/Users/david/.claude/subagent-statusline.sh"
   }
 }
 ```
 
-`just uninstall` removes both symlinks. `just test`, `just lint` and
+Upgrading from 0.1.1: remove the `subagentStatusLine` block from
+`~/.claude/settings.json` (its script is gone; the plugin draws the agent
+rows), and the `~/.claude/subagent-statusline.sh` link. `just install` warns
+while either is still there.
+
+`just uninstall` removes the symlink. `just test`, `just lint` and
 `just precommit` run the suite and shellcheck.
 
 Installation is a script rather than a plugin because a plugin's `settings`
 cannot carry `statusLine`: only the `agent` and `subagentStatusLine` keys take
-effect from a plugin. A plugin wrapper could later ship a setup skill that runs
-the same steps.
+effect from a plugin. The plugin alone gives only the agent-panel rows and the
+Fable weekly limit, which line 1 reads; install it from Claude Code:
+
+```
+/plugin marketplace add ddaanet/claude-plugins
+/plugin install cc-statusline@ddaanet
+```
 
 ## Subagent rows
 
-With `subagentStatusLine` set, each row of the agent panel shows, left to right:
+With the plugin installed, each row of the agent panel shows, left to right:
 
 ```
 ▶ 4m12  general-purpose  ❷ Opus ● high  ⛁ 117k ██▃
 ```
 
-- status: `▶` running (with its running time), `✔` completed, `✘` failed,
-  `■` killed
+- status: `▶` running and `⏸` waiting (with the running time), `◌` idle,
+  `…` pending, `✔` completed, `✘` failed, `■` killed
 - the agent type, with its name when it has one
 - model and effort, in the same glyphs as line 1
 - the agent's current context, coloured and barred like line 1's
 
-No cost is shown: Claude Code reports none per agent. When the row is narrow,
-the bar goes first, then the labels. If the
-payload cannot be read, the script prints nothing and Claude Code keeps its
-default rows.
+No cost is shown. When the row is narrow, the bar goes first, then the labels.
+If the row cannot be built, Claude Code keeps its default row.
 
-## Account badge (optional)
+## Account badge
 
-The account mode badge (`plan` / `API`, consistency check) comes from
-`account-validation.sh`, which belongs to the `claude-account` switcher in the
-`../cc-switch` repository and is not part of this one. The statusline looks for it in this order:
-
-1. `$CC_STATUSLINE_ACCOUNT_LIB`
-2. the first line of `~/.claude/statusline-account-lib`
-3. `$HOME/code/cc-switch/lib/account-validation.sh`
-
-When none exists the badge is skipped: mode defaults to `plan`, the state is
-treated as consistent, and the script still exits 0. The test suite resolves
-the library the same way and says which it used.
+The account line shows when the `claude-account` switcher from the
+`../cc-switch` repository has put Claude Code in API mode: `API` followed by
+the scheduled switchback time, `No auto-switchback`, or token usage (today and
+7 days, for OpenRouter), or `Auth state inconsistent` when the account state
+checks fail. Its state checks are `lib/account-validation.sh`, which lives
+here and which the switcher sources. Without the switcher, the mode is `plan`
+and nothing extra is shown.
 
 ## Configuration
 
@@ -104,7 +108,7 @@ and writes nothing.
 
 ```
 statusline-command.sh        entry point (always exits 0)
-subagent-statusline.sh       agent-panel rows (subagentStatusLine; always exits 0)
+hooks/                       the mod: agent-panel rows, Fable weekly limit
 lib/                         rendering modules, sourced relative to the script
 test-statusline-helpers.sh   assert harness: bash test-statusline-helpers.sh
 statusline-design.md         living design doc

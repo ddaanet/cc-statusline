@@ -1,7 +1,7 @@
 // The agent panel's subagent rows (statusline-design.md §4.19), drawn as the
-// `body` of a `ui.render` hook on `AgentRow`. A port of the former
-// lib/subagent-display.sh: the same elements, glyphs, colours and width
-// fitting. Pure: the hook passes the agent, the row's columns and the time.
+// `body` of a `ui.render` hook on `AgentRow`: line 1's glyphs, colours and
+// context gauge, fitted to the row's columns. Pure: the hook passes the
+// agent, the row's columns and the time.
 //
 // Intensity is never touched: the row is dim or bold as the engine selects
 // it, so segments close with the foreground reset only, never SGR 0, 1, 2 or
@@ -59,8 +59,7 @@ export function formatDur(s: number): string {
   return m === 0 ? h + 'h' : h + 'h' + String(m).padStart(2, '0')
 }
 
-// The AgentStatus values: pending, idle and waiting are the engine's own, which
-// the subagentStatusLine payload never carried. '' draws the glyph uncoloured.
+// The AgentStatus values, each a glyph and its colour; '' draws it uncoloured.
 const STATUS: Record<string, [string, string]> = {
   pending: ['', '…'], running: [CYAN, '▶'], waiting: [CYAN, '⏸'], idle: ['', '◌'],
   completed: [GREEN, '✔'], failed: [RED, '✘'], killed: [YELLOW, '■'],
