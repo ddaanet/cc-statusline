@@ -41,7 +41,8 @@ lint:
     shellcheck -x statusline-command.sh lib/*.sh test-statusline-helpers.sh
 
 # Run the suite again under /bin/bash when it is bash 3.2 (macOS): a PATH shim
-# makes the entry points the suite spawns run under 3.2 too. Skipped elsewhere.
+# makes the statusline-command.sh the suite spawns run under 3.2 too. Skipped
+# elsewhere.
 test-bash32:
     #!/usr/bin/env bash
     set -euo pipefail

@@ -7,11 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `just test` — run the suite (`bash test-statusline-helpers.sh`). It is one
   flat script of `assert` calls under `## <section>` headings; there is no
   per-test filter. Grep the output for a section or `FAIL`.
-- `just lint` — `shellcheck -x` over both entry points, `lib/*.sh` and the tests.
+- `just lint` — `shellcheck -x` over the entry point
+  (`statusline-command.sh`), `lib/*.sh` and the tests.
 - `just test-bash32` — the suite again under macOS `/bin/bash` (3.2), with a
-  PATH shim so the entry points it spawns run under 3.2 too; `#!/usr/bin/env
-  bash` and `just test` otherwise pick up a Homebrew bash 5. Skips when
-  `/bin/bash` is not 3.2.
+  PATH shim so the `statusline-command.sh` it spawns runs under 3.2 too;
+  `#!/usr/bin/env bash` and `just test` otherwise pick up a Homebrew bash 5.
+  Skips when `/bin/bash` is not 3.2.
 - `just test-mod` — the mod's `hooks/*.test.ts` under `claude plugin test .`.
 - `just precommit` — check-refs + lint + test + test-bash32 + test-mod.
 - `just install` / `just uninstall` — symlink `~/.claude/statusline-command.sh`
